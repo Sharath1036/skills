@@ -1,0 +1,34 @@
+{
+  "name": "sharath-skills",
+  "description": "Agent skills by Sharath Pai: production-readiness and seo-audit",
+  "owner": {
+    "name": "Sharath Pai",
+    "url": "https://github.com/Sharath1036"
+  },
+  "plugins": [
+    {
+      "name": "production-readiness",
+      "source": "./",
+      "description": "Pre-launch production-readiness audit for web apps, with a prioritised Done / Partial / Not done / N/A report",
+      "version": "1.0.0",
+      "author": { "name": "Sharath Pai" },
+      "homepage": "https://github.com/Sharath1036/skills",
+      "license": "MIT",
+      "keywords": ["production", "launch", "checklist", "audit"],
+      "strict": false,
+      "skills": ["./skills/production-readiness"]
+    },
+    {
+      "name": "seo-audit",
+      "source": "./",
+      "description": "Performance-first SEO audit with a 0-20 scorecard, PageSpeed Insights measurements, AI-search spot-check and a trend dashboard",
+      "version": "1.0.0",
+      "author": { "name": "Sharath Pai" },
+      "homepage": "https://github.com/Sharath1036/skills",
+      "license": "MIT",
+      "keywords": ["seo", "core-web-vitals", "pagespeed", "audit"],
+      "strict": false,
+      "skills": ["./skills/seo-audit"]
+    }
+  ]
+}
