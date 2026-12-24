@@ -1,6 +1,6 @@
 ---
 name: production-readiness
-description: Audits a web app's codebase against a pre-launch production-readiness checklist (CI/CD, tests, secrets, auth on every endpoint, rate limiting, backups and restore, rollback, monitoring, error tracking, logging, SEO, email auth, legal pages, accessibility, AI/LLM safeguards and more) and returns a prioritised Done / Partial / Not done / Not applicable report with evidence. Use when the user asks whether an app is ready to launch or ship, wants a pre-launch or go-live checklist, a production-readiness review, or a "what am I missing before launch" check, especially for apps built quickly or with AI assistance.
+description: Audits a web app's codebase against a pre-launch production-readiness checklist (CI/CD, tests, secrets, auth on every endpoint, rate limiting, concurrency and idempotency, test vs live data, backups and restore, rollback, monitoring, error tracking, logging coverage, SEO, email auth, legal pages, accessibility, AI/LLM safeguards and more) and returns a prioritised Done / Partial / Not done / Not applicable report with evidence. Use when the user asks whether an app is ready to launch or ship, wants a pre-launch or go-live checklist, a production-readiness review, or a "what am I missing before launch" check, especially for apps built quickly or with AI assistance.
 ---
 
 # Production readiness audit
@@ -51,10 +51,11 @@ The goal is a short, honest list of what is missing before real users arrive, ba
    - **Before launch**: risk of data loss, leaked secrets, unauthorised access, runaway bills,
      legal exposure, or the site being broken for users (e.g. secrets in repo, unauthenticated
      API routes, no backups, no spend cap on a paid AI API, no privacy policy when collecting
-     personal data).
+     personal data, stock or payments that can be double-taken under concurrency, payment
+     webhooks with no logging, test orders mixed into real orders with no way to tell them apart).
    - **Soon** (first weeks after launch): things that make problems invisible or slow to fix
      (error tracking, alerting, uptime checks, staging, rollback practice, rate limiting on
-     non-sensitive routes).
+     non-sensitive routes, logging gaps outside the money paths, flagging test users).
    - **Later**: polish and growth (structured data, OG images, analytics depth, caching tune-ups).
 5. **Write the report** in the format below.
 

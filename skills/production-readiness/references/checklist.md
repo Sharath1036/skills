@@ -126,6 +126,26 @@ Groups: [1 Code and delivery](#1-code-and-delivery) · [2 Access and accounts](#
 - **Status**: Done if every metered service has a cap or alert, and costly endpoints are rate limited (2.2). Partial if some do. Not done if none, especially for LLM, SMS, or serverless with auto-scaling. Unverified if only visible in consoles.
 - **Fix**: set monthly budgets/alerts in each console (most have them free: cloud budgets, OpenAI/Anthropic usage limits, Vercel spend management); add per-user quotas in code for LLM calls.
 
+### 3.4 Concurrency, double submits and idempotency
+- **Check**: anything two people (or two tabs, retries, or a webhook plus a browser callback) can do at the same time. Find each:
+  - **Limited things**: stock, seats, booking slots, coupon uses, account balances, unique usernames. Is the check-and-take atomic in the database (a conditional `UPDATE ... WHERE stock >= n`, `SELECT ... FOR UPDATE` in a transaction, a `UNIQUE` constraint, a single SQL function), or is it "read, check in app code, then write" (a race)? `grep -rnE "stock|quantity|capacity|seats|slots|balance|uses" src app lib supabase prisma db | head`
+  - **Payments**: the success callback and the provider webhook usually both arrive. Does marking an order paid happen once (an update guarded by the current status, or a unique payment id), and do side effects (emails, stock, fulfilment) run only on that first transition? Are webhook events de-duplicated by event id (unique column or processed-events table)?
+  - **Double clicks and retries**: submit buttons disabled while pending; create endpoints that accept an idempotency key or are naturally idempotent; client retries that can't create two orders.
+  - **Holds and timeouts**: if items are reserved during payment, what happens when payment arrives after the hold expired, or two holds overlap?
+  - **Jobs**: crons and queues that could run twice at once (overlapping schedules, retries) and need a lock or idempotent work.
+  - **Tests**: is there a test that fires concurrent requests (e.g. 20 parallel bookings for 1 slot) and asserts exactly one wins?
+- **Status**: N/A if the app has no limited resources, payments or shared writes. Done if every limited resource is taken atomically in the database, payment state changes once with side effects tied to that change, webhooks are de-duplicated, and there's at least one concurrency test. Partial if some are atomic but others read-check-write in app code, or nothing is tested. Not done if stock/bookings/payments are checked in app code only, or webhooks can double-process.
+- **Fix**: move the check-and-take into one SQL statement or function (conditional update, row lock, or unique constraint); guard state changes with `WHERE status = 'pending'` and act only when a row was updated; store webhook event ids with a unique constraint; disable buttons while pending and add an idempotency key to create endpoints; write one parallel-requests test per limited resource.
+
+### 3.5 Test data kept apart from real data
+- **Check**: whether test activity can end up next to real data. Common cases: preview or local environments pointing at the production database; payment providers in test mode writing orders to the same tables; team members' test accounts in the production user list; seed or demo data loaded into production.
+  - Shared database? Compare database env vars across environments (`.env*`, host env settings): same project/URL for preview and production means shared.
+  - Is each record marked? Look for a column like `test`, `livemode`, `is_test`, `environment` on orders/payments, and how it's set. It must be set on the server from something the client can't fake (the payment provider's key mode, e.g. `sk_test_` / `rzp_test_` prefixes or the provider's `livemode` field), never from a request parameter.
+  - Test users: a way to flag staff/test accounts (`is_test`, a role, an email allow-list) if their activity would skew numbers.
+  - Where real-only views matter: revenue reports and exports, analytics and dashboards, admin order queues (staff shouldn't pack test orders), capacity counts (delivery slots, stock reservations), customer emails and notifications, accounting/tax exports.
+- **Status**: N/A if every non-production environment has its own database and payment keys, and nobody tests in production. Done if test records and test users are flagged server-side and excluded (or clearly labelled) everywhere real numbers or real work come from. Partial if a flag exists but some reports, queues, emails or capacity counts still include test data, or old test rows were never marked. Not done if test and real data are mixed with no way to tell them apart.
+- **Fix**: either separate the environments (own database and test keys for preview/local), or add a server-set `test` flag (from the payment key mode, or a test-account list), back-fill existing test rows, filter it out of reports, exports, queues and capacity counts, and prefix notifications from test records with `[TEST]`.
+
 ---
 
 ## 4. Observability
@@ -136,9 +156,16 @@ Groups: [1 Code and delivery](#1-code-and-delivery) · [2 Access and accounts](#
 - **Fix**: add one error tracker on its free tier using the framework's official wizard (for example `npx @sentry/wizard@latest -i nextjs`).
 
 ### 4.2 Logging
-- **Check**: structured server logs (pino, winston, structlog, `console` with JSON), with request IDs, no secrets or full card/PII in logs (`grep -rnE "console\.log\(.*(password|token|secret|authorization)" .`), and logs retained somewhere searchable (host log drain, Axiom, Better Stack, Logtail, Grafana Loki, CloudWatch).
-- **Status**: Done if important events and errors are logged in a searchable place for at least a few days, without sensitive data. Partial if logs only live in the host's short live tail or contain sensitive fields. Not done if nothing is logged.
-- **Fix**: log key events (sign-up, payment, failures) as JSON; connect the host's log drain to a free log tier; remove sensitive fields.
+- **Check**, in four parts:
+  1. **Coverage of the paths that matter.** List the critical flows (sign-up and sign-in, checkout and payment, payment webhooks and callbacks, refunds, bookings, emails/SMS, background jobs and crons, admin changes to money or stock). Open each handler and confirm it logs the outcome (success with ids, and every failure). Routes that touch money or third parties and log nothing are the main finding.
+     - Handlers with no logging at all: `for f in $(grep -rlE "export (async )?function (GET|POST|PUT|PATCH|DELETE)" app src/app 2>/dev/null); do grep -qE "console\.|log(ger)?\." "$f" || echo "$f"; done`
+     - Silently swallowed errors: `grep -rnE "catch *(\([^)]*\))? *\{ *\}" src app lib` and `catch` blocks that only `return`; database calls whose `error` is never read (Supabase/Prisma result destructured without `error`).
+     - Signature or auth failures on webhooks that return 401 without a log line (attacks and misconfigured secrets both look like this).
+  2. **Structure.** One line per event, machine-readable (JSON or key=value), with an event name and ids (order, payment, user id, request id), so a payment can be followed end to end. pino, winston, structlog or a small `log.info(event, data)` helper are all fine.
+  3. **No sensitive data.** No passwords, tokens, API keys, full card data, OTPs; keep personal data (names, phones, addresses, emails) out of logs unless there is a reason and a retention limit. `grep -rnE "console\.(log|info|error)\(.*(password|token|secret|authorization|otp|card)" src app lib`
+  4. **Retention.** Where logs end up and for how long. Many hosts keep runtime logs only briefly on free plans (minutes to a day). Logs that vanish before anyone looks don't count.
+- **Status**: Done if every critical flow logs its outcome and failures, structured, without sensitive data, kept somewhere searchable for at least several days. Partial if logging exists but critical paths (payments, webhooks, jobs) are missing, errors are swallowed, or logs only live in the host's short live tail. Not done if the app logs nothing meaningful.
+- **Fix**: add a tiny structured logger and log the start, success and every failure of each critical flow with ids only; read and log `error` from every database call; send logs to the error tracker's log product or a free log drain (Axiom, Better Stack, Grafana Loki); scrub sensitive fields.
 
 ### 4.3 Alerting
 - **Check**: something notifies a human (email, Slack, SMS) when errors spike, the site is down, a job fails, or spend jumps. Look at error tracker alert rules, uptime monitor contacts, CI failure notifications, cron failure handling.

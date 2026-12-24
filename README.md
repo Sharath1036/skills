@@ -5,7 +5,7 @@ Agent skills for coding agents (Claude Code, Codex, Cursor, OpenCode and others 
 
 | Skill | What it does |
 | --- | --- |
-| [`production-readiness`](skills/production-readiness/SKILL.md) | Audits a web app against a pre-launch checklist: CI/CD, tests, secrets, auth on every endpoint, rate limiting, backups and restore, rollback, monitoring, logging, SEO, email auth, legal pages, accessibility, AI/LLM safeguards and more. Reports each item as Done / Partial / Not done / Not applicable, with evidence and a prioritised fix list. |
+| [`production-readiness`](skills/production-readiness/SKILL.md) | Audits a web app against a pre-launch checklist: CI/CD, tests, secrets, auth on every endpoint, rate limiting, concurrency and idempotency, test vs live data, backups and restore, rollback, monitoring, logging coverage, SEO, email auth, legal pages, accessibility, AI/LLM safeguards and more. Reports each item as Done / Partial / Not done / Not applicable, with evidence and a prioritised fix list. |
 | [`seo-audit`](skills/seo-audit/SKILL.md) | Performance-first SEO audit: a 0-20 scorecard over 10 areas, Core Web Vitals measured through the PageSpeed Insights website (or local Lighthouse for non-public sites), a performance optimisation plan, an AI-search spot-check, and a trend dashboard built from each run's history. |
 
 Ask your agent things like "is this app ready to launch?" or "run an SEO audit on
