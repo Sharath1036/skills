@@ -22,6 +22,21 @@ npx skills add Sharath1036/skills --skill production-readiness -a claude-code
 npx skills add Sharath1036/skills -g                         # user-wide instead of this project
 ```
 
+### With npm
+
+No install needed; run it straight from GitHub:
+
+```bash
+npx github:Sharath1036/skills list                         # what's in here
+npx github:Sharath1036/skills add                          # all skills into .claude/skills (Claude Code)
+npx github:Sharath1036/skills add seo-audit --agent agents # one skill into .agents/skills (Codex, Cursor, ...)
+npx github:Sharath1036/skills add --agent all --global     # both folders, in your home directory
+```
+
+Or install the command once: `npm install -g github:Sharath1036/skills`, then
+`sharath-skills add seo-audit`. Add `--force` to update skills already installed, or
+`--dir <path>` for any other skills folder.
+
 ### As a Claude Code plugin
 
 ```

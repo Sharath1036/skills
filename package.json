@@ -1,0 +1,14 @@
+{
+  "name": "@sharath1036/skills",
+  "version": "1.0.0",
+  "description": "Agent skills for coding agents: production-readiness and seo-audit (SKILL.md format), with a small installer.",
+  "license": "MIT",
+  "author": "Sharath Pai",
+  "repository": { "type": "git", "url": "git+https://github.com/Sharath1036/skills.git" },
+  "homepage": "https://github.com/Sharath1036/skills#readme",
+  "keywords": ["agent-skills", "claude-code", "codex", "cursor", "skills", "seo", "production-readiness"],
+  "type": "module",
+  "bin": { "sharath-skills": "bin/install.mjs" },
+  "files": ["bin", "skills", "README.md", "LICENSE"],
+  "engines": { "node": ">=18" }
+}
